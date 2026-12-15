@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Worm</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Worm">
+<meta name="theme-color" content="#2f4a52">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8e2d4,#141614);--shell:#2f4a52;--shell2:#24393f;--edge:#1a2a2f;--lcd:#b7c88f;--px:#27331a;--ghost:#a6b880;--key:#e9e4d6;--keyink:#24393f;--accent:#f2a33a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--bg);color:var(--px);font:16px/1.4 Rubik,system-ui,sans-serif;display:flex;justify-content:center;align-items:flex-start;overflow-x:clip;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;border:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.dev{width:min(100%,420px);margin:12px;padding:22px 20px 26px;background:linear-gradient(var(--shell),var(--shell2));border-radius:34px 34px 60px 60px;box-shadow:inset 0 -6px 0 var(--edge),0 12px 30px #0005}
+.top{display:flex;justify-content:space-between;align-items:center;color:#dfe9e6;margin:0 6px 12px}
+.brand{font:700 22px/1 "Courier New",ui-monospace,monospace;letter-spacing:1px}
+.led{width:10px;height:10px;border-radius:50%;background:#5d6b6e}
+.led.on{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.bezel{background:#16252a;border-radius:16px;padding:12px}
+.lcd{background:var(--lcd);border-radius:6px;padding:8px;position:relative}
+.hud{display:flex;justify-content:space-between;font:700 15px/1 "Courier New",ui-monospace,monospace;color:var(--px);padding:2px 2px 8px;border-bottom:3px solid var(--px);margin-bottom:6px}
+canvas{display:block;width:100%;image-rendering:pixelated;touch-action:none}
+.msg{position:absolute;inset:40px 8px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;font:400 13px/1.4 "Courier New",ui-monospace,monospace;color:var(--px)}
+.msg[hidden]{display:none}
+.msg b{font:700 26px/1 "Courier New",ui-monospace,monospace}
+.msg .box{background:var(--lcd);border:3px solid var(--px);padding:14px 16px;max-width:90%}
+</style>
+<main class="dev">
+  <div class="top"><span class="brand">Worm</span><span class="led" id="led"></span></div>
+  <div class="bezel"><div class="lcd">
+    <div class="hud"><span id="score">0000</span><span id="lvl">LV 5</span><span id="best">HI 0000</span></div>
+    <canvas id="cv" aria-label="Game screen"></canvas>
+    <div class="msg" id="msg"><div class="box"><b id="mt">WORM</b><p id="mb">Eat the dots, dodge your tail.<br>Swipe or use the pad.</p><p>Press ● to start</p></div></div>
+  </div></div>
+
+<style>
+.pad{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;margin-top:24px}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);justify-content:center}
+.dpad button,.go{background:var(--key);color:var(--keyink);box-shadow:0 5px 0 #a9a393;font-size:22px;touch-action:none}
+.dpad button{border-radius:12px}
+.dpad button:active,.go:active,.dpad button.hit{transform:translateY(4px);box-shadow:0 1px 0 #a9a393}
+.u{grid-area:1/2}.l{grid-area:2/1}.r{grid-area:2/3}.d{grid-area:3/2}
+.hub{grid-area:2/2;background:var(--key);opacity:.35;border-radius:50%;margin:12px}
+.go{width:84px;height:84px;border-radius:50%;background:var(--accent);color:#3b2406;font:700 30px/1 Rubik}
+.opts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
+.opts button{background:var(--shell2);color:#dfe9e6;border-radius:999px;padding:10px 16px;min-height:44px;font:700 13px/1 "Courier New",ui-monospace,monospace;box-shadow:inset 0 0 0 2px #46646c}
+.opts button:focus-visible,.dpad button:focus-visible,.go:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.foot{color:#9fb5b0;font-size:13px;text-align:center;margin:16px 0 0}
+</style>
+  <div class="pad">
+    <div class="dpad">
+      <button class="u" data-d="up" aria-label="Up">▲</button>
+      <button class="l" data-d="left" aria-label="Left">◀</button>
+      <span class="hub"></span>
+      <button class="r" data-d="right" aria-label="Right">▶</button>
+      <button class="d" data-d="down" aria-label="Down">▼</button>
+    </div>
+    <button class="go" id="go" aria-label="Start or pause">●</button>
+  </div>
+  <div class="opts">
+    <button id="speed">Speed 5</button>
+    <button id="mode">Walls: off</button>
+    <button id="snd">Sound: on</button>
+  </div>
+  <p class="foot">Keyboard: arrows or WASD to steer, space to pause.</p>
+</main>
+
+<script>
+{
+const COLS = 17, ROWS = 21, CELL = 10;
+const cv = document.getElementById('cv'), cx = cv.getContext('2d');
+cv.width = COLS * CELL; cv.height = ROWS * CELL;
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PX = css('--px'), GHOST = css('--ghost'), LCD = css('--lcd');
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+const store = {
+  get(k, f) { try { const v = localStorage.getItem('worm.' + k); return v == null ? f : JSON.parse(v); } catch (e) { return f; } },
+  set(k, v) { try { localStorage.setItem('worm.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+let level = store.get('level', 5), walls = store.get('walls', false), sound = store.get('sound', true), best = store.get('best', 0);
+let snake, dir, queue, food, bug, bugLeft, eaten, score, state = 'ready', timer = null, blink = 0;
+
+// Sound: short square-wave beeps
+let ac = null;
+const beep = (f, ms) => {
+  if (!sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'square'; o.frequency.value = f; g.gain.value = 0.05;
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000);
+  } catch (e) {}
+};
+
+const pad = n => String(n).padStart(4, '0');
+const hud = () => { $('score').textContent = pad(score || 0); $('best').textContent = 'HI ' + pad(best); $('lvl').textContent = 'LV ' + level; };
+const free = () => { let p; do { p = [Math.floor(Math.random() * COLS), Math.floor(Math.random() * ROWS)]; } while (snake.some(s => s[0] === p[0] && s[1] === p[1]) || (food && food[0] === p[0] && food[1] === p[1])); return p; };
+
+function reset() {
+  const y = Math.floor(ROWS / 2);
+  snake = [[6, y], [5, y], [4, y], [3, y]];
+  dir = 'right'; queue = []; score = 0; eaten = 0; bug = null; food = null; food = free();
+  hud();
+}
+
+// Drawing: every cell is an LCD pixel block, faint when off
+function block(x, y, on) {
+  cx.fillStyle = on ? PX : GHOST;
+  cx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+}
+function draw() {
+  cx.fillStyle = LCD; cx.fillRect(0, 0, cv.width, cv.height);
+  for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) block(x, y, false);
+  if (walls) { cx.strokeStyle = PX; cx.lineWidth = 2; cx.strokeRect(1, 1, cv.width - 2, cv.height - 2); }
+  // food: a small diamond
+  const [fx, fy] = food, ox = fx * CELL, oy = fy * CELL;
+  cx.fillStyle = LCD; cx.fillRect(ox, oy, CELL, CELL);
+  cx.fillStyle = PX; cx.fillRect(ox + 4, oy + 1, 2, 2); cx.fillRect(ox + 2, oy + 3, 6, 4); cx.fillRect(ox + 4, oy + 7, 2, 2);
+  // bonus beetle: 2 cells wide, legs and shell
+  if (bug && (bugLeft > 12 || blink % 2)) {
+    const bx = bug[0] * CELL, by = bug[1] * CELL;
+    cx.fillStyle = LCD; cx.fillRect(bx, by, CELL * 2, CELL);
+    cx.fillStyle = PX;
+    cx.fillRect(bx + 3, by + 2, 14, 6); cx.fillRect(bx + 1, by + 1, 2, 2); cx.fillRect(bx + 1, by + 7, 2, 2);
+    cx.fillRect(bx + 17, by + 1, 2, 2); cx.fillRect(bx + 17, by + 7, 2, 2);
+    cx.fillStyle = LCD; cx.fillRect(bx + 9, by + 2, 2, 6);
+  }
+  // snake: body blocks joined, the head has an eye
+  snake.forEach(([x, y], i) => {
+    cx.fillStyle = PX;
+    cx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+    const n = snake[i - 1];
+    if (n && Math.abs(n[0] - x) + Math.abs(n[1] - y) === 1) {
+      cx.fillRect(Math.min(n[0], x) * CELL + 1 + (n[0] !== x ? CELL - 2 : 0), Math.min(n[1], y) * CELL + 1 + (n[1] !== y ? CELL - 2 : 0), n[0] !== x ? 2 : CELL - 2, n[1] !== y ? 2 : CELL - 2);
+    }
+  });
+  const [hx, hy] = snake[0], [dx, dy] = DIRS[dir];
+  cx.fillStyle = LCD;
+  cx.fillRect(hx * CELL + 4 + dx * 2 - (dy ? 2 : 0), hy * CELL + 4 + dy * 2 - (dx ? 2 : 0), 2, 2);
+}
+
+function hits(p, q) { return p && q && p[0] === q[0] && p[1] === q[1]; }
+function onBug(p) { return bug && p[1] === bug[1] && (p[0] === bug[0] || p[0] === bug[0] + 1); }
+
+function step() {
+  blink++;
+  if (queue.length) dir = queue.shift();
+  const [dx, dy] = DIRS[dir];
+  let nx = snake[0][0] + dx, ny = snake[0][1] + dy;
+  if (walls && (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS)) return over();
+  nx = (nx + COLS) % COLS; ny = (ny + ROWS) % ROWS;
+  const head = [nx, ny], grow = hits(head, food);
+  const body = grow ? snake : snake.slice(0, -1);
+  if (body.some(s => hits(s, head))) return over();
+  snake = [head, ...body];
+  if (grow) {
+    score += level; eaten++; food = free(); beep(880, 40);
+    if (eaten % 5 === 0 && !bug) { let b; do { b = free(); } while (b[0] >= COLS - 1 || hits([b[0] + 1, b[1]], food) || snake.some(s => hits(s, [b[0] + 1, b[1]]))); bug = b; bugLeft = 25; }
+  }
+  if (bug) {
+    if (onBug(head)) { score += bugLeft * level; bug = null; beep(1320, 90); setTimeout(() => beep(1760, 90), 100); }
+    else if (--bugLeft <= 0) bug = null;
+  }
+  if (score > best) { best = score; store.set('best', best); }
+  hud(); draw();
+}
+
+function loop() { clearInterval(timer); timer = setInterval(step, 260 - level * 22); }
+function show(t, b, hint) { $('mt').textContent = t; $('mb').innerHTML = b; $('msg').querySelector('p:last-child').textContent = hint; $('msg').hidden = false; }
+function start() { if (state === 'over' || state === 'ready') reset(); state = 'play'; $('msg').hidden = true; $('led').classList.add('on'); draw(); loop(); beep(660, 60); }
+function pause() { state = 'pause'; clearInterval(timer); $('led').classList.remove('on'); show('PAUSED', 'Score ' + pad(score), 'Press ● to go on'); }
+function over() {
+  clearInterval(timer); state = 'over'; $('led').classList.remove('on');
+  beep(220, 200); setTimeout(() => beep(150, 300), 210);
+  let n = 0; const f = setInterval(() => { n++; cx.globalAlpha = n % 2 ? 0.35 : 1; draw(); cx.globalAlpha = 1; if (n > 5) { clearInterval(f); draw(); show('GAME OVER', 'Score ' + pad(score) + '<br>Length ' + snake.length + (score && score >= best ? '<br>New best!' : ''), 'Press ● to play again'); } }, 140);
+}
+function toggle() { if (state === 'play') pause(); else start(); }
+function turn(d) {
+  if (state !== 'play') { if (state !== 'over') start(); return; }
+  const last = queue.length ? queue[queue.length - 1] : dir;
+  if (d !== last && d !== OPP[last] && queue.length < 2) queue.push(d);
+}
+
+// Controls
+document.querySelectorAll('.dpad button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); turn(b.dataset.d); }));
+$('go').addEventListener('click', toggle);
+let t0 = null;
+cv.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = [t.clientX, t.clientY]; }, { passive: true });
+cv.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+cv.addEventListener('touchend', e => {
+  if (!t0) return; const t = e.changedTouches[0], dx = t.clientX - t0[0], dy = t.clientY - t0[1]; t0 = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) { toggle(); return; }
+  turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+});
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
+document.addEventListener('keydown', e => {
+  const d = KEYS[e.key] || KEYS[e.key.toLowerCase?.()];
+  if (d) { e.preventDefault(); turn(d); }
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
+});
+const opts = () => { $('speed').textContent = 'Speed ' + level; $('mode').textContent = 'Walls: ' + (walls ? 'on' : 'off'); $('snd').textContent = 'Sound: ' + (sound ? 'on' : 'off'); hud(); };
+$('speed').addEventListener('click', () => { level = level % 9 + 1; store.set('level', level); opts(); if (state === 'play') loop(); });
+$('mode').addEventListener('click', () => { walls = !walls; store.set('walls', walls); opts(); draw(); });
+$('snd').addEventListener('click', () => { sound = !sound; store.set('sound', sound); opts(); beep(660, 50); });
+
+reset(); opts(); draw();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
